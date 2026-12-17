@@ -1,0 +1,941 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum RoleCode {
+  ADMIN
+  RECEPTIONIST
+  ACCOUNTANT
+}
+
+enum RoomOperationalStatus {
+  ACTIVE
+  MAINTENANCE
+  INACTIVE
+}
+
+enum RoomBlockType {
+  MAINTENANCE
+  RENOVATION
+  OWNER_HOLD
+  OTHER
+}
+
+enum BookingType {
+  HOURLY
+  NIGHTLY
+}
+
+enum BookingSource {
+  WALK_IN
+  PHONE
+  ONLINE
+  OTHER
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+  NO_SHOW
+}
+
+enum StayStatus {
+  ACTIVE
+  CHECKED_OUT
+  CANCELLED
+}
+
+enum HourlyRoundingPolicy {
+  CEIL_HOUR
+  EXACT_MINUTES
+  HALF_HOUR
+}
+
+enum NightlyPolicy {
+  STANDARD_CHECKOUT
+  FULL_NIGHT_PER_24H
+}
+
+enum ExtraFeeType {
+  NONE
+  FLAT
+  HOURLY
+  HALF_DAY
+  FULL_NIGHT
+}
+
+enum StayChargeCategory {
+  FOOD
+  LAUNDRY
+  EXTRA_BED
+  EXTRA_GUEST
+  ROOM_SERVICE
+  EARLY_CHECKIN
+  LATE_CHECKOUT
+  OTHER
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  CARD
+  BANK_TRANSFER
+  OTHER
+}
+
+enum PaymentType {
+  ADVANCE
+  PARTIAL
+  FINAL
+}
+
+enum PaymentStatus {
+  SUCCESS
+  PENDING
+  FAILED
+}
+
+enum RefundStatus {
+  SUCCESS
+  PENDING
+  FAILED
+}
+
+enum InvoiceType {
+  TAX_INVOICE
+  CREDIT_NOTE
+}
+
+enum InvoiceStatus {
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  CREDITED
+}
+
+enum TaxCategory {
+  ACCOMMODATION
+  FOOD
+  SERVICE
+  GENERAL
+}
+
+enum NotificationDeliveryStatus {
+  PENDING
+  SCHEDULED
+  PROCESSING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  SKIPPED
+  CANCELLED
+}
+
+enum NotificationEventType {
+  BOOKING_CONFIRMED
+  CHECKED_IN
+  PAYMENT_SUCCESS
+  CHECKOUT_REMINDER
+  UPCOMING_CHECKOUT_ALERT
+  OVERDUE_CHECKOUT_ALERT
+  CHECKED_OUT
+  SYSTEM_FAILURE
+}
+
+enum OutboxStatus {
+  PENDING
+  SCHEDULED
+  PROCESSED
+  FAILED
+  CANCELLED
+}
+
+// ==========================================
+// 1. PROPERTY & SETTINGS
+// ==========================================
+
+model Property {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  legalName    String?  @map("legal_name")
+  address      String
+  city         String
+  state        String
+  stateCode    String?  @map("state_code")
+  postalCode   String   @map("postal_code")
+  country      String   @default("India")
+  phone        String
+  email        String
+  website      String?
+  logoUrl      String?  @map("logo_url")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  settings          PropertySettings?
+  taxConfigurations TaxConfiguration[]
+  roomTypes         RoomType[]
+  rooms             Room[]
+  expenses          Expense[]
+
+  @@map("properties")
+}
+
+model PropertySettings {
+  id                       String   @id @default(uuid()) @db.Uuid
+  propertyId               String   @unique @map("property_id") @db.Uuid
+  currencyCode             String   @default("INR") @map("currency_code")
+  currencySymbol           String   @default("₹") @map("currency_symbol")
+  timezone                 String   @default("Asia/Kolkata")
+  defaultCheckInTime       String   @default("13:00") @map("default_check_in_time")
+  defaultCheckOutTime      String   @default("11:00") @map("default_check_out_time")
+  bookingPrefix            String   @default("BK") @map("booking_prefix")
+  invoicePrefix            String   @default("INV") @map("invoice_prefix")
+  creditNotePrefix         String   @default("CN") @map("credit_note_prefix")
+  receiptPrefix            String   @default("RCP") @map("receipt_prefix")
+  invoiceFooterNote        String?  @map("invoice_footer_note")
+  invoiceTerms             String?  @map("invoice_terms")
+  authorizedSignatoryLabel String   @default("Authorized Signatory") @map("authorized_signatory_label")
+  isGstRegistered          Boolean  @default(false) @map("is_gst_registered")
+  gstin                    String?
+  applyGstOnRoom           Boolean  @default(true) @map("apply_gst_on_room")
+  applyGstOnServices       Boolean  @default(true) @map("apply_gst_on_services")
+  whatsappNotificationsEnabled Boolean @default(false) @map("whatsapp_notifications_enabled")
+  telegramNotificationsEnabled Boolean @default(false) @map("telegram_notifications_enabled")
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@map("property_settings")
+}
+
+model TaxConfiguration {
+  id            String      @id @default(uuid()) @db.Uuid
+  propertyId    String      @map("property_id") @db.Uuid
+  name          String
+  taxCategory   TaxCategory @map("tax_category")
+  taxPercentage Decimal     @map("tax_percentage") @db.Decimal(6, 2)
+  cgstPercent   Decimal     @default(0) @map("cgst_percent") @db.Decimal(6, 2)
+  sgstPercent   Decimal     @default(0) @map("sgst_percent") @db.Decimal(6, 2)
+  sacCode       String?     @map("sac_code")
+  minTariff     Decimal?    @map("min_tariff") @db.Decimal(12, 2)
+  maxTariff     Decimal?    @map("max_tariff") @db.Decimal(12, 2)
+  effectiveFrom DateTime    @map("effective_from") @db.Timestamptz(3)
+  effectiveTo   DateTime?   @map("effective_to") @db.Timestamptz(3)
+  isActive      Boolean     @default(true) @map("is_active")
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, taxCategory, isActive])
+  @@map("tax_configurations")
+}
+
+// ==========================================
+// 2. USERS, ROLES & PERMISSIONS, AUTH
+// ==========================================
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        RoleCode @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  users       User[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  module      String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  roleId       String    @map("role_id") @db.Uuid
+  fullName     String    @map("full_name")
+  email        String    @unique
+  mobile       String?
+  passwordHash String    @map("password_hash")
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  role                Role                 @relation(fields: [roleId], references: [id])
+  refreshTokens       RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
+  bookingsCreated     Booking[]            @relation("BookingCreatedBy")
+  stayChargesAdded    StayCharge[]
+  paymentsRecorded    Payment[]
+  refundsProcessed    Refund[]
+  invoicesIssued      Invoice[]
+  expensesRecorded    Expense[]
+  roomBlocksCreated   RoomBlock[]
+  auditLogs           AuditLog[]
+
+  @@index([email])
+  @@map("users")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash")
+  userAgent  String?   @map("user_agent")
+  ipAddress  String?   @map("ip_address")
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedBy String?   @map("replaced_by")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+// ==========================================
+// 3. ROOMS & PRICING
+// ==========================================
+
+model RoomType {
+  id              String   @id @default(uuid()) @db.Uuid
+  propertyId      String   @map("property_id") @db.Uuid
+  name            String
+  code            String
+  description     String?
+  baseMaxGuests   Int      @default(2) @map("base_max_guests")
+  maxExtraGuests  Int      @default(1) @map("max_extra_guests")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property  Property   @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  rooms     Room[]
+  ratePlans RatePlan[]
+
+  @@unique([propertyId, name])
+  @@unique([propertyId, code])
+  @@map("room_types")
+}
+
+model Room {
+  id                String                @id @default(uuid()) @db.Uuid
+  propertyId        String                @map("property_id") @db.Uuid
+  roomTypeId        String                @map("room_type_id") @db.Uuid
+  roomNumber        String                @unique @map("room_number")
+  floor             String?
+  maxGuests         Int                   @default(2) @map("max_guests")
+  description       String?
+  operationalStatus RoomOperationalStatus @default(ACTIVE) @map("operational_status")
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property      Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  roomType      RoomType           @relation(fields: [roomTypeId], references: [id])
+  bookingRooms  BookingRoom[]
+  stays         Stay[]
+  roomBlocks    RoomBlock[]
+  transfersFrom StayRoomTransfer[] @relation("TransferFromRoom")
+  transfersTo   StayRoomTransfer[] @relation("TransferToRoom")
+
+  @@index([roomNumber])
+  @@index([roomTypeId, operationalStatus])
+  @@map("rooms")
+}
+
+model RatePlan {
+  id                       String               @id @default(uuid()) @db.Uuid
+  roomTypeId               String               @map("room_type_id") @db.Uuid
+  name                     String               @default("Standard Rate")
+  hourlyRate               Decimal              @map("hourly_rate") @db.Decimal(12, 2)
+  nightlyRate              Decimal              @map("nightly_rate") @db.Decimal(12, 2)
+  minHourlyDuration        Int                  @default(2) @map("min_hourly_duration")
+  hourlyGraceMinutes       Int                  @default(15) @map("hourly_grace_minutes")
+  additionalHourRate       Decimal              @map("additional_hour_rate") @db.Decimal(12, 2)
+  hourlyRoundingPolicy     HourlyRoundingPolicy @default(CEIL_HOUR) @map("hourly_rounding_policy")
+  nightlyPolicy            NightlyPolicy        @default(STANDARD_CHECKOUT) @map("nightly_policy")
+  standardCheckInTime      String               @default("13:00") @map("standard_check_in_time")
+  standardCheckOutTime     String               @default("11:00") @map("standard_check_out_time")
+  maxGuests                Int                  @default(2) @map("max_guests")
+  extraGuestCharge         Decimal              @default(0) @map("extra_guest_charge") @db.Decimal(12, 2)
+  earlyCheckInGraceMinutes Int                  @default(60) @map("early_check_in_grace_minutes")
+  earlyCheckInFeeType      ExtraFeeType         @default(NONE) @map("early_check_in_fee_type")
+  earlyCheckInFee          Decimal              @default(0) @map("early_check_in_fee") @db.Decimal(12, 2)
+  lateCheckOutGraceMinutes Int                  @default(30) @map("late_check_out_grace_minutes")
+  lateCheckOutFeeType      ExtraFeeType         @default(HOURLY) @map("late_check_out_fee_type")
+  lateCheckOutFee          Decimal              @default(0) @map("late_check_out_fee") @db.Decimal(12, 2)
+  effectiveFrom            DateTime             @map("effective_from") @db.Timestamptz(3)
+  effectiveTo              DateTime?            @map("effective_to") @db.Timestamptz(3)
+  isActive                 Boolean              @default(true) @map("is_active")
+  createdAt                DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  roomType RoomType @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
+
+  @@index([roomTypeId, isActive, effectiveFrom])
+  @@map("rate_plans")
+}
+
+model RoomBlock {
+  id        String        @id @default(uuid()) @db.Uuid
+  roomId    String        @map("room_id") @db.Uuid
+  blockType RoomBlockType @default(MAINTENANCE) @map("block_type")
+  reason    String
+  startAt   DateTime      @map("start_at") @db.Timestamptz(3)
+  endAt     DateTime      @map("end_at") @db.Timestamptz(3)
+  isActive  Boolean       @default(true) @map("is_active")
+  createdBy String        @map("created_by") @db.Uuid
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  room          Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  createdByUser User @relation(fields: [createdBy], references: [id])
+
+  @@index([roomId, isActive, startAt, endAt])
+  @@map("room_blocks")
+}
+
+// ==========================================
+// 4. GUESTS, BOOKINGS & STAYS
+// ==========================================
+
+model Guest {
+  id                 String    @id @default(uuid()) @db.Uuid
+  fullName           String    @map("full_name")
+  mobile             String
+  email              String?
+  address            String?
+  idProofType        String?   @map("id_proof_type")
+  idProofNumber      String?   @map("id_proof_number")
+  adultsCount        Int       @default(1) @map("adults_count")
+  childrenCount      Int       @default(0) @map("children_count")
+  notes              String?
+  defaultCountryCode String    @default("IN") @map("default_country_code")
+  whatsappOptIn      Boolean   @default(true) @map("whatsapp_opt_in")
+  whatsappOptOut     Boolean   @default(false) @map("whatsapp_opt_out")
+  promotionalOptIn   Boolean   @default(false) @map("promotional_opt_in")
+  consentSource      String?   @map("consent_source")
+  consentRecordedAt  DateTime? @map("consent_recorded_at") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  bookings              Booking[]
+  stays                 Stay[]
+  whatsappNotifications WhatsAppNotification[]
+
+  @@index([mobile])
+  @@index([fullName])
+  @@map("guests")
+}
+
+model Booking {
+  id               String        @id @default(uuid()) @db.Uuid
+  bookingNumber    String        @unique @map("booking_number")
+  guestId          String        @map("guest_id") @db.Uuid
+  bookingType      BookingType   @map("booking_type")
+  source           BookingSource @default(WALK_IN)
+  status           BookingStatus @default(CONFIRMED)
+  expectedCheckIn  DateTime      @map("expected_check_in") @db.Timestamptz(3)
+  expectedCheckOut DateTime      @map("expected_check_out") @db.Timestamptz(3)
+  adultsCount      Int           @default(1) @map("adults_count")
+  childrenCount    Int           @default(0) @map("children_count")
+  pricingSnapshot  Json          @map("pricing_snapshot")
+  estimatedAmount  Decimal       @map("estimated_amount") @db.Decimal(12, 2)
+  overrideAmount   Decimal?      @map("override_amount") @db.Decimal(12, 2)
+  overrideReason   String?       @map("override_reason")
+  discountAmount   Decimal       @default(0) @map("discount_amount") @db.Decimal(12, 2)
+  discountReason   String?       @map("discount_reason")
+  notes            String?
+  cancelReason     String?       @map("cancel_reason")
+  cancelledAt      DateTime?     @map("cancelled_at") @db.Timestamptz(3)
+  createdBy        String        @map("created_by") @db.Uuid
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  guest         Guest         @relation(fields: [guestId], references: [id])
+  createdByUser User          @relation("BookingCreatedBy", fields: [createdBy], references: [id])
+  bookingRooms          BookingRoom[]
+  stays                 Stay[]
+  payments              Payment[]
+  refunds               Refund[]
+  invoices              Invoice[]
+  whatsappNotifications WhatsAppNotification[]
+  telegramNotifications TelegramNotification[]
+
+  @@index([bookingNumber])
+  @@index([status])
+  @@index([expectedCheckIn])
+  @@index([expectedCheckOut])
+  @@index([guestId])
+  @@map("bookings")
+}
+
+model BookingRoom {
+  id              String   @id @default(uuid()) @db.Uuid
+  bookingId       String   @map("booking_id") @db.Uuid
+  roomId          String   @map("room_id") @db.Uuid
+  checkInAt       DateTime @map("check_in_at") @db.Timestamptz(3)
+  checkOutAt      DateTime @map("check_out_at") @db.Timestamptz(3)
+  ratePerUnit     Decimal  @map("rate_per_unit") @db.Decimal(12, 2)
+  pricingSnapshot Json     @map("pricing_snapshot")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  room    Room    @relation(fields: [roomId], references: [id])
+
+  @@index([bookingId])
+  @@index([roomId, checkInAt, checkOutAt])
+  @@map("booking_rooms")
+}
+
+model Stay {
+  id                 String     @id @default(uuid()) @db.Uuid
+  bookingId          String     @map("booking_id") @db.Uuid
+  guestId            String     @map("guest_id") @db.Uuid
+  roomId             String     @map("room_id") @db.Uuid
+  status             StayStatus @default(ACTIVE)
+  checkInAt          DateTime   @map("check_in_at") @db.Timestamptz(3)
+  expectedCheckOutAt DateTime   @map("expected_check_out_at") @db.Timestamptz(3)
+  actualCheckOutAt   DateTime?  @map("actual_check_out_at") @db.Timestamptz(3)
+  adultsCount        Int        @default(1) @map("adults_count")
+  childrenCount      Int        @default(0) @map("children_count")
+  notes              String?
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  booking       Booking            @relation(fields: [bookingId], references: [id])
+  guest         Guest              @relation(fields: [guestId], references: [id])
+  room          Room               @relation(fields: [roomId], references: [id])
+  charges               StayCharge[]
+  roomTransfers         StayRoomTransfer[]
+  invoices              Invoice[]
+  whatsappNotifications WhatsAppNotification[]
+  telegramNotifications TelegramNotification[]
+
+  @@index([bookingId])
+  @@index([roomId, status])
+  @@index([checkInAt])
+  @@index([actualCheckOutAt])
+  @@map("stays")
+}
+
+model StayRoomTransfer {
+  id            String   @id @default(uuid()) @db.Uuid
+  stayId        String   @map("stay_id") @db.Uuid
+  fromRoomId    String   @map("from_room_id") @db.Uuid
+  toRoomId      String   @map("to_room_id") @db.Uuid
+  reason        String
+  transferredBy String   @map("transferred_by") @db.Uuid
+  transferredAt DateTime @default(now()) @map("transferred_at") @db.Timestamptz(3)
+
+  stay     Stay @relation(fields: [stayId], references: [id], onDelete: Cascade)
+  fromRoom Room @relation("TransferFromRoom", fields: [fromRoomId], references: [id])
+  toRoom   Room @relation("TransferToRoom", fields: [toRoomId], references: [id])
+
+  @@index([stayId])
+  @@map("stay_room_transfers")
+}
+
+model StayCharge {
+  id            String             @id @default(uuid()) @db.Uuid
+  stayId        String             @map("stay_id") @db.Uuid
+  category      StayChargeCategory @default(OTHER)
+  description   String
+  quantity      Decimal            @db.Decimal(8, 2)
+  unitPrice     Decimal            @map("unit_price") @db.Decimal(12, 2)
+  taxApplicable Boolean            @default(true) @map("tax_applicable")
+  totalAmount   Decimal            @map("total_amount") @db.Decimal(12, 2)
+  chargeDate    DateTime           @default(now()) @map("charge_date") @db.Timestamptz(3)
+  addedBy       String             @map("added_by") @db.Uuid
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  stay        Stay @relation(fields: [stayId], references: [id], onDelete: Cascade)
+  addedByUser User @relation(fields: [addedBy], references: [id])
+
+  @@index([stayId])
+  @@map("stay_charges")
+}
+
+// ==========================================
+// 5. INVOICING, PAYMENTS & REFUNDS
+// ==========================================
+
+model Invoice {
+  id              String        @id @default(uuid()) @db.Uuid
+  invoiceNumber   String        @unique @map("invoice_number")
+  type            InvoiceType   @default(TAX_INVOICE)
+  status          InvoiceStatus @default(ISSUED)
+  bookingId       String        @map("booking_id") @db.Uuid
+  stayId          String?       @map("stay_id") @db.Uuid
+  parentInvoiceId String?       @map("parent_invoice_id") @db.Uuid
+  issueDate       DateTime      @default(now()) @map("issue_date") @db.Timestamptz(3)
+  billableUnits   Decimal       @map("billable_units") @db.Decimal(8, 2)
+  billableUnitLabel String      @map("billable_unit_label")
+  roomCharges     Decimal       @map("room_charges") @db.Decimal(12, 2)
+  extraCharges    Decimal       @default(0) @map("extra_charges") @db.Decimal(12, 2)
+  discountAmount  Decimal       @default(0) @map("discount_amount") @db.Decimal(12, 2)
+  discountReason  String?       @map("discount_reason")
+  taxableAmount   Decimal       @map("taxable_amount") @db.Decimal(12, 2)
+  cgstAmount      Decimal       @default(0) @map("cgst_amount") @db.Decimal(12, 2)
+  sgstAmount      Decimal       @default(0) @map("sgst_amount") @db.Decimal(12, 2)
+  taxAmount       Decimal       @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  grandTotal      Decimal       @map("grand_total") @db.Decimal(12, 2)
+  isGstInvoice    Boolean       @default(false) @map("is_gst_invoice")
+  gstinSnapshot   String?       @map("gstin_snapshot")
+  billingSnapshot Json          @map("billing_snapshot")
+  notes           String?
+  issuedBy        String        @map("issued_by") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  booking       Booking       @relation(fields: [bookingId], references: [id])
+  stay          Stay?         @relation(fields: [stayId], references: [id])
+  parentInvoice Invoice?      @relation("CreditNoteRelation", fields: [parentInvoiceId], references: [id])
+  creditNotes   Invoice[]     @relation("CreditNoteRelation")
+  issuedByUser  User          @relation(fields: [issuedBy], references: [id])
+  items         InvoiceItem[]
+  payments      Payment[]
+  refunds       Refund[]
+
+  @@index([invoiceNumber])
+  @@index([bookingId])
+  @@index([issueDate])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id            String      @id @default(uuid()) @db.Uuid
+  invoiceId     String      @map("invoice_id") @db.Uuid
+  category      TaxCategory @default(GENERAL)
+  description   String
+  sacCode       String?     @map("sac_code")
+  quantity      Decimal     @db.Decimal(8, 2)
+  unitPrice     Decimal     @map("unit_price") @db.Decimal(12, 2)
+  lineSubtotal  Decimal     @map("line_subtotal") @db.Decimal(12, 2)
+  taxPercentage Decimal     @default(0) @map("tax_percentage") @db.Decimal(6, 2)
+  cgstAmount    Decimal     @default(0) @map("cgst_amount") @db.Decimal(12, 2)
+  sgstAmount    Decimal     @default(0) @map("sgst_amount") @db.Decimal(12, 2)
+  taxAmount     Decimal     @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  totalAmount   Decimal     @map("total_amount") @db.Decimal(12, 2)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@map("invoice_items")
+}
+
+model Payment {
+  id              String        @id @default(uuid()) @db.Uuid
+  receiptNumber   String        @unique @map("receipt_number")
+  bookingId       String        @map("booking_id") @db.Uuid
+  invoiceId       String?       @map("invoice_id") @db.Uuid
+  paymentType     PaymentType   @default(PARTIAL) @map("payment_type")
+  paymentMethod   PaymentMethod @map("payment_method")
+  status          PaymentStatus @default(SUCCESS)
+  amount          Decimal       @db.Decimal(12, 2)
+  referenceNumber String?       @map("reference_number")
+  paymentDate     DateTime      @default(now()) @map("payment_date") @db.Timestamptz(3)
+  notes           String?
+  recordedBy      String        @map("recorded_by") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  booking        Booking  @relation(fields: [bookingId], references: [id])
+  invoice        Invoice? @relation(fields: [invoiceId], references: [id])
+  recordedByUser        User                   @relation(fields: [recordedBy], references: [id])
+  refunds               Refund[]
+  whatsappNotifications WhatsAppNotification[]
+  telegramNotifications TelegramNotification[]
+
+  @@index([bookingId])
+  @@index([invoiceId])
+  @@index([paymentDate])
+  @@index([status])
+  @@map("payments")
+}
+
+model Refund {
+  id              String        @id @default(uuid()) @db.Uuid
+  refundNumber    String        @unique @map("refund_number")
+  bookingId       String        @map("booking_id") @db.Uuid
+  invoiceId       String?       @map("invoice_id") @db.Uuid
+  paymentId       String?       @map("payment_id") @db.Uuid
+  amount          Decimal       @db.Decimal(12, 2)
+  refundMethod    PaymentMethod @map("refund_method")
+  status          RefundStatus  @default(SUCCESS)
+  reason          String
+  referenceNumber String?       @map("reference_number")
+  refundDate      DateTime      @default(now()) @map("refund_date") @db.Timestamptz(3)
+  processedBy     String        @map("processed_by") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  booking         Booking  @relation(fields: [bookingId], references: [id])
+  invoice         Invoice? @relation(fields: [invoiceId], references: [id])
+  payment         Payment? @relation(fields: [paymentId], references: [id])
+  processedByUser User     @relation(fields: [processedBy], references: [id])
+
+  @@index([bookingId])
+  @@index([refundDate])
+  @@map("refunds")
+}
+
+// ==========================================
+// 6. EXPENSES
+// ==========================================
+
+model ExpenseCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  expenses Expense[]
+
+  @@map("expense_categories")
+}
+
+model Expense {
+  id            String        @id @default(uuid()) @db.Uuid
+  propertyId    String        @map("property_id") @db.Uuid
+  categoryId    String        @map("category_id") @db.Uuid
+  description   String
+  amount        Decimal       @db.Decimal(12, 2)
+  expenseDate   DateTime      @map("expense_date") @db.Timestamptz(3)
+  paymentMethod PaymentMethod @map("payment_method")
+  referenceNo   String?       @map("reference_no")
+  receiptPath   String?       @map("receipt_path")
+  recordedBy    String        @map("recorded_by") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property       Property        @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  category       ExpenseCategory @relation(fields: [categoryId], references: [id])
+  recordedByUser User            @relation(fields: [recordedBy], references: [id])
+
+  @@index([expenseDate])
+  @@index([categoryId])
+  @@map("expenses")
+}
+
+// ==========================================
+// 7. AUDIT LOGS & IDEMPOTENCY
+// ==========================================
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @map("user_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  oldValues  Json?    @map("old_values")
+  newValues  Json?    @map("new_values")
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model IdempotencyKey {
+  id           String   @id @default(uuid()) @db.Uuid
+  key          String   @unique
+  route        String
+  userId       String   @map("user_id") @db.Uuid
+  statusCode   Int      @map("status_code")
+  responseBody Json     @map("response_body")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}
+
+// ==========================================
+// 8. NOTIFICATIONS, OUTBOX & WEBHOOKS
+// ==========================================
+
+model NotificationTemplateConfig {
+  id               String   @id @default(uuid()) @db.Uuid
+  templateKey      String   @unique @map("template_key")
+  metaTemplateName String   @map("meta_template_name")
+  languageCode     String   @default("en") @map("language_code")
+  isEnabled        Boolean  @default(true) @map("is_enabled")
+  isApproved       Boolean  @default(false) @map("is_approved")
+  hasHeader        Boolean  @default(false) @map("has_header")
+  headerParamCount Int      @default(0) @map("header_param_count")
+  bodyParamCount   Int      @map("body_param_count")
+  hasButton        Boolean  @default(false) @map("has_button")
+  buttonParamCount Int      @default(0) @map("button_param_count")
+  paramMapping     Json     @map("param_mapping")
+  description      String?
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("notification_template_configs")
+}
+
+model NotificationEvent {
+  id             String                @id @default(uuid()) @db.Uuid
+  eventType      NotificationEventType @map("event_type")
+  aggregateType  String                @map("aggregate_type")
+  aggregateId    String                @map("aggregate_id") @db.Uuid
+  payload        Json
+  status         OutboxStatus          @default(PENDING)
+  scheduledFor   DateTime              @default(now()) @map("scheduled_for") @db.Timestamptz(3)
+  bullJobId      String?               @map("bull_job_id")
+  processedAt    DateTime?             @map("processed_at") @db.Timestamptz(3)
+  lastAttemptAt  DateTime?             @map("last_attempt_at") @db.Timestamptz(3)
+  retryCount     Int                   @default(0) @map("retry_count")
+  errorMessage   String?               @map("error_message")
+  idempotencyKey String                @unique @map("idempotency_key")
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, scheduledFor])
+  @@index([aggregateType, aggregateId])
+  @@map("notification_events")
+}
+
+model WhatsAppNotification {
+  id               String                     @id @default(uuid()) @db.Uuid
+  guestId          String?                    @map("guest_id") @db.Uuid
+  bookingId        String?                    @map("booking_id") @db.Uuid
+  stayId           String?                    @map("stay_id") @db.Uuid
+  paymentId        String?                    @map("payment_id") @db.Uuid
+  templateName     String                     @map("template_name")
+  languageCode     String                     @default("en") @map("language_code")
+  recipientPhone   String                     @map("recipient_phone")
+  templateParams   Json?                      @map("template_params")
+  status           NotificationDeliveryStatus @default(PENDING)
+  metaMessageId    String?                    @unique @map("meta_message_id")
+  scheduledAt      DateTime?                  @map("scheduled_at") @db.Timestamptz(3)
+  sentAt           DateTime?                  @map("sent_at") @db.Timestamptz(3)
+  deliveredAt      DateTime?                  @map("delivered_at") @db.Timestamptz(3)
+  readAt           DateTime?                  @map("read_at") @db.Timestamptz(3)
+  failedAt         DateTime?                  @map("failed_at") @db.Timestamptz(3)
+  cancelledAt      DateTime?                  @map("cancelled_at") @db.Timestamptz(3)
+  errorCode        String?                    @map("error_code")
+  errorMessage     String?                    @map("error_message")
+  retryCount       Int                        @default(0) @map("retry_count")
+  maxRetries       Int                        @default(3) @map("max_retries")
+  idempotencyKey   String                     @unique @map("idempotency_key")
+  providerResponse Json?                      @map("provider_response")
+  createdAt        DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  guest   Guest?   @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  stay    Stay?    @relation(fields: [stayId], references: [id], onDelete: SetNull)
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([status, scheduledAt])
+  @@index([bookingId])
+  @@index([stayId])
+  @@index([paymentId])
+  @@index([guestId])
+  @@map("whatsapp_notifications")
+}
+
+model TelegramNotification {
+  id                String                     @id @default(uuid()) @db.Uuid
+  eventType         NotificationEventType      @map("event_type")
+  bookingId         String?                    @map("booking_id") @db.Uuid
+  stayId            String?                    @map("stay_id") @db.Uuid
+  paymentId         String?                    @map("payment_id") @db.Uuid
+  chatId            String                     @map("chat_id")
+  messageText       String                     @map("message_text")
+  status            NotificationDeliveryStatus @default(PENDING)
+  telegramMessageId String?                    @map("telegram_message_id")
+  sentAt            DateTime?                  @map("sent_at") @db.Timestamptz(3)
+  failedAt          DateTime?                  @map("failed_at") @db.Timestamptz(3)
+  errorCode         String?                    @map("error_code")
+  errorMessage      String?                    @map("error_message")
+  retryCount        Int                        @default(0) @map("retry_count")
+  idempotencyKey    String                     @unique @map("idempotency_key")
+  createdAt         DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  stay    Stay?    @relation(fields: [stayId], references: [id], onDelete: SetNull)
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([bookingId])
+  @@index([stayId])
+  @@map("telegram_notifications")
+}
+
+model NotificationWebhookEvent {
+  id             String                     @id @default(uuid()) @db.Uuid
+  provider       String                     @default("META_WHATSAPP")
+  metaMessageId  String?                    @map("meta_message_id")
+  eventStatus    NotificationDeliveryStatus? @map("event_status")
+  eventTimestamp DateTime?                  @map("event_timestamp") @db.Timestamptz(3)
+  payloadHash    String                     @unique @map("payload_hash")
+  rawPayload     Json                       @map("raw_payload")
+  processed      Boolean                    @default(false)
+  errorDetail    String?                    @map("error_detail")
+  receivedAt     DateTime                   @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@index([metaMessageId])
+  @@index([receivedAt])
+  @@map("notification_webhook_events")
+}
+

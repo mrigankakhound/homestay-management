@@ -1,0 +1,218 @@
+:root {
+  --hm-primary: #1e3a5f;
+  --hm-primary-hover: #162c48;
+  --hm-bg: #ffffff;
+  --hm-bg-secondary: #f8f9fa;
+  --hm-text: #212529;
+  --hm-text-muted: #5c6670;
+  --hm-border: #dee2e6;
+}
+
+body {
+  background-color: var(--hm-bg-secondary);
+  color: var(--hm-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.925rem;
+  line-height: 1.45;
+}
+
+.btn-primary {
+  background-color: var(--hm-primary);
+  border-color: var(--hm-primary);
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active {
+  background-color: var(--hm-primary-hover) !important;
+  border-color: var(--hm-primary-hover) !important;
+}
+
+.btn-outline-primary {
+  color: var(--hm-primary);
+  border-color: var(--hm-primary);
+}
+
+.btn-outline-primary:hover {
+  background-color: var(--hm-primary);
+  border-color: var(--hm-primary);
+  color: #ffffff;
+}
+
+.text-primary-navy {
+  color: var(--hm-primary);
+}
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+}
+
+.app-sidebar {
+  width: 244px;
+  min-width: 244px;
+  background-color: #ffffff;
+  border-right: 1px solid var(--hm-border);
+  display: flex;
+  flex-direction: column;
+}
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--hm-bg-secondary);
+}
+
+.app-topbar {
+  background-color: #ffffff;
+  border-bottom: 1px solid var(--hm-border);
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.25rem;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 4px;
+  color: #343a40;
+  text-decoration: none;
+  font-size: 0.885rem;
+  font-weight: 500;
+}
+
+.sidebar-link:hover {
+  background-color: #f1f3f5;
+  color: var(--hm-primary);
+}
+
+.sidebar-link.active {
+  background-color: #eef2f7;
+  color: var(--hm-primary);
+  font-weight: 600;
+}
+
+.panel-card {
+  background-color: #ffffff;
+  border: 1px solid var(--hm-border);
+  border-radius: 4px;
+}
+
+.table th {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--hm-text-muted);
+  background-color: #f8f9fa;
+  border-bottom: 1px solid var(--hm-border);
+  white-space: nowrap;
+}
+
+.table td {
+  vertical-align: middle;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 3px;
+  border: 1px solid transparent;
+}
+
+.status-available,
+.status-paid,
+.status-success,
+.status-active {
+  background-color: #edf7ed;
+  color: #1e4620;
+  border-color: #c8e6c9;
+}
+
+.status-occupied,
+.status-checked-in {
+  background-color: #e8eff7;
+  color: #1e3a5f;
+  border-color: #c5d6ea;
+}
+
+.status-reserved,
+.status-confirmed,
+.status-partially-paid,
+.status-pending {
+  background-color: #fff8e1;
+  color: #6d4c00;
+  border-color: #ffe082;
+}
+
+.status-maintenance,
+.status-cancelled,
+.status-no-show,
+.status-failed,
+.status-inactive {
+  background-color: #f5f5f5;
+  color: #495057;
+  border-color: #dee2e6;
+}
+
+.status-danger {
+  background-color: #fdecea;
+  color: #7f1d1d;
+  border-color: #f5c2c7;
+}
+
+.calendar-grid {
+  overflow-x: auto;
+}
+
+.calendar-table th,
+.calendar-table td {
+  min-width: 96px;
+  font-size: 0.8rem;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--hm-border);
+}
+
+.calendar-table th:first-child,
+.calendar-table td:first-child {
+  min-width: 130px;
+  position: sticky;
+  left: 0;
+  background-color: #ffffff;
+  z-index: 2;
+}
+
+.calendar-block-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid #c5d6ea;
+  background-color: #eef3f9;
+  color: #1e3a5f;
+  padding: 2px 5px;
+  border-radius: 3px;
+  font-size: 0.74rem;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.calendar-block-btn.checked-in {
+  background-color: #1e3a5f;
+  color: #ffffff;
+  border-color: #1e3a5f;
+}
+
+.calendar-block-btn.maintenance {
+  background-color: #f1f3f5;
+  color: #495057;
+  border-color: #ced4da;
+}
+
